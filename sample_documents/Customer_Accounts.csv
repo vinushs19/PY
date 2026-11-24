@@ -1,0 +1,5 @@
+CustomerID,AccountName,Tier,AnnualContractValue,RenewalDate
+CUST-101,Acme Corporation,Enterprise,"$120,000",2027-03-31
+CUST-102,InnoTech Labs,Professional,"$45,000",2026-12-15
+CUST-103,Starlight Media,Enterprise,"$95,000",2027-01-20
+CUST-104,Vanguard Health,Government,"$210,000",2027-06-30
