@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
@@ -12,13 +13,15 @@ from app.api.history import router as history_router
 from app.api.system import router as system_router
 
 # Path to built React frontend
+# Works both locally (root/frontend/dist) and on Render (root/frontend/dist)
 FRONTEND_DIST = Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Initialize SQLite database models on startup
     init_db()
-    print("Application Database and Models initialized.")
+    print(f"✅ Database initialized")
+    print(f"✅ Frontend dist: {FRONTEND_DIST} (exists={FRONTEND_DIST.exists()})")
     yield
 
 app = FastAPI(
@@ -28,7 +31,7 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-# CORS Configuration for local frontend
+# CORS — allow all origins (safe since API key is server-side only)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],

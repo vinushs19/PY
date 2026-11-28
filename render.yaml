@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: personal-ai-assistant
+    env: python
+    region: singapore  # Closest to India
+    plan: free
+    buildCommand: bash build.sh
+    startCommand: cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false          # You set this manually in Render dashboard (secret)
+      - key: GEMINI_CHAT_MODEL
+        value: gemini-3.5-flash-lite
+      - key: GEMINI_EMBEDDING_MODEL
+        value: gemini-embedding-001
+      - key: DATABASE_URL
+        value: sqlite:///./data/assistant.db
+      - key: CHROMA_PATH
+        value: ./data/chroma_db
+      - key: RELEVANCE_THRESHOLD
+        value: "0.55"
+      - key: MAX_FILE_SIZE_MB
+        value: "20"
+      - key: PYTHON_VERSION
+        value: "3.11.0"
