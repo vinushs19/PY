@@ -23,6 +23,14 @@ export const api = {
     const res = await client.post('/settings', settings);
     return res.data;
   },
+  resetTokenUsage: async () => {
+    const res = await client.post('/settings/reset-tokens');
+    return res.data;
+  },
+  testApiKey: async ({ slot, apiKey }) => {
+    const res = await client.post('/settings/test-key', { slot, api_key: apiKey });
+    return res.data;
+  },
   getModelStatus: async () => {
     const res = await client.get('/models/status');
     return res.data;
