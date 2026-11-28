@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Sidebar from './components/Sidebar';
 import ChatArea from './components/ChatArea';
-import DocumentManagerModal from './components/DocumentManagerModal';
+import DocumentUploadPanel from './components/DocumentUploadPanel';
 import SettingsModal from './components/SettingsModal';
 import { api } from './services/api';
 
@@ -12,8 +12,10 @@ export default function App() {
   const [documents, setDocuments] = useState([]);
   const [isAiReady, setIsAiReady] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [isDocManagerOpen, setIsDocManagerOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+
+  // "upload" = document upload panel, "chat" = conversation view
+  const [view, setView] = useState('upload');
 
   useEffect(() => {
     loadInitialData();
@@ -34,8 +36,31 @@ export default function App() {
     }
   };
 
+  // Called after any document upload/delete — refreshes doc list and
+  // injects a system event into the active conversation messages.
+  const handleDocumentsChanged = useCallback(async (newDocName = null) => {
+    try {
+      const docs = await api.getDocuments();
+      setDocuments(docs);
+
+      // If we're in chat view and a new doc was uploaded, inject a notification
+      if (newDocName && view === 'chat') {
+        const eventMsg = {
+          id: `doc-event-${Date.now()}`,
+          role: 'system_event',
+          content: newDocName,
+          timestamp: new Date().toISOString(),
+        };
+        setMessages((prev) => [...prev, eventMsg]);
+      }
+    } catch (err) {
+      console.error('Failed to refresh documents:', err);
+    }
+  }, [view]);
+
   const handleSelectConversation = async (convId) => {
     setActiveConversationId(convId);
+    setView('chat');
     try {
       const data = await api.getConversationHistory(convId);
       setMessages(data.messages || []);
@@ -47,6 +72,7 @@ export default function App() {
   const handleNewChat = () => {
     setActiveConversationId(null);
     setMessages([]);
+    setView('chat');
   };
 
   const handleDeleteConversation = async (convId) => {
@@ -54,7 +80,9 @@ export default function App() {
       await api.deleteConversation(convId);
       setConversations((prev) => prev.filter((c) => c.id !== convId));
       if (activeConversationId === convId) {
-        handleNewChat();
+        setActiveConversationId(null);
+        setMessages([]);
+        setView('upload');
       }
     } catch (err) {
       console.error('Failed to delete conversation:', err);
@@ -63,8 +91,6 @@ export default function App() {
 
   const handleSendMessage = async (queryText) => {
     setIsLoading(true);
-
-    // Optimistically add user message
     const tempUserMsg = {
       id: Date.now().toString(),
       role: 'user',
@@ -91,7 +117,6 @@ export default function App() {
       setMessages((prev) => [...prev, assistantMsg]);
       setActiveConversationId(response.conversation_id);
 
-      // Refresh conversations list to update title and order
       const convs = await api.getConversations();
       setConversations(convs);
     } catch (err) {
@@ -109,15 +134,6 @@ export default function App() {
     }
   };
 
-  const refreshDocuments = async () => {
-    try {
-      const docs = await api.getDocuments();
-      setDocuments(docs);
-    } catch (err) {
-      console.error('Failed to refresh documents:', err);
-    }
-  };
-
   const activeTitle =
     conversations.find((c) => c.id === activeConversationId)?.title || 'New Conversation';
 
@@ -129,27 +145,32 @@ export default function App() {
         onSelectConversation={handleSelectConversation}
         onNewChat={handleNewChat}
         onDeleteConversation={handleDeleteConversation}
-        documentsCount={documents.length}
-        onOpenDocManager={() => setIsDocManagerOpen(true)}
+        documents={documents}
+        onOpenUpload={() => setView('upload')}
         onOpenSettings={() => setIsSettingsOpen(true)}
         isAiReady={isAiReady}
+        activeView={view}
       />
 
-      <ChatArea
-        messages={messages}
-        activeConversationTitle={activeTitle}
-        onSendMessage={handleSendMessage}
-        isLoading={isLoading}
-        onOpenDocManager={() => setIsDocManagerOpen(true)}
-        onClearChat={handleNewChat}
-      />
-
-      <DocumentManagerModal
-        isOpen={isDocManagerOpen}
-        onClose={() => setIsDocManagerOpen(false)}
-        documents={documents}
-        onDocumentsChanged={refreshDocuments}
-      />
+      <main className="flex-1 overflow-hidden">
+        {view === 'upload' ? (
+          <DocumentUploadPanel
+            documents={documents}
+            onDocumentsChanged={handleDocumentsChanged}
+            onStartChat={handleNewChat}
+          />
+        ) : (
+          <ChatArea
+            messages={messages}
+            activeConversationTitle={activeTitle}
+            onSendMessage={handleSendMessage}
+            isLoading={isLoading}
+            onOpenUpload={() => setView('upload')}
+            onClearChat={() => { setMessages([]); setActiveConversationId(null); }}
+            documents={documents}
+          />
+        )}
+      </main>
 
       <SettingsModal
         isOpen={isSettingsOpen}
